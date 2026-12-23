@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khai mukk schop รายรับรายจ่าย</title>
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffe6f0;--card:#fff;--ink:#4a2338;--pink:#c72f6b;--soft:#ffc4da;--in:#1d7a55}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#2b1626;--card:#46233c;--ink:#ffe9f3;--pink:#ff9cc6;--soft:#7d466b;--in:#8be0b8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Mali,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+header{text-align:center}h1{color:var(--pink);margin:4px 0;font-size:1.8rem}
+.box{background:var(--card);border:2px solid var(--soft);border-radius:24px;padding:14px;margin:12px 0}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.sum div:last-child{grid-column:1/-1}b.big{display:block;font-size:1.5rem}
+.in{color:var(--in)}.out{color:var(--pink)}
+input,select,button,textarea{font:1rem Mali,sans-serif;border-radius:14px;padding:10px;border:2px solid var(--soft);background:var(--card);color:var(--ink)}
+input,select,textarea{width:100%;margin:4px 0}
+button{cursor:pointer;background:var(--pink);color:var(--bg);border:0;font-weight:700}
+button.del{background:var(--soft);color:var(--ink);padding:4px 10px}
+.row{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:2px dotted var(--soft)}
+.row span{flex:1;overflow-wrap:anywhere}
+.fl{position:fixed;top:-30px;pointer-events:none;color:#ff85b5;z-index:5;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(40px,108vh) rotate(360deg)}}
+#bunny{display:block;margin:0 auto;animation:hop 1.4s ease-in-out infinite}
+@keyframes hop{50%{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.fl{display:none}#bunny{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg viewBox="0 0 120 110" width="110"><circle cx="60" cy="62" r="44" fill="#fff6fa" stroke="#4a2338" stroke-width="3"/><path d="M60 22L36 8v28zM60 22L84 8v28z" fill="#c72f6b"/><circle cx="60" cy="22" r="7" fill="#ff9cc6"/><circle cx="44" cy="62" r="5" fill="#4a2338"/><circle cx="76" cy="62" r="5" fill="#4a2338"/><circle cx="34" cy="76" r="7" fill="#ffb3d0"/><circle cx="86" cy="76" r="7" fill="#ffb3d0"/><path id="mouth" d="M52 75q8 9 16 0" fill="none" stroke="#4a2338" stroke-width="3" stroke-linecap="round"/></svg>
+<h1>Khai mukk schop</h1><div id="say"></div>
+<svg id="bunny" viewBox="0 0 100 110" width="90"><g fill="#fff6fa" stroke="#4a2338" stroke-width="3"><ellipse cx="34" cy="30" rx="11" ry="27"/><ellipse cx="66" cy="30" rx="11" ry="27"/><ellipse cx="50" cy="72" rx="38" ry="34"/></g><g fill="#4a2338"><circle cx="37" cy="68" r="4"/><circle cx="63" cy="68" r="4"/></g><g fill="#ffb3d0"><circle cx="27" cy="81" r="6"/><circle cx="73" cy="81" r="6"/></g><path d="M43 79q4 5 7 0q3 5 7 0" fill="none" stroke="#4a2338" stroke-width="2.5"/></svg>
+</header>
+<label>ดูเดือน <input type="month" id="month"></label>
+<div class="box sum">
+<div>รายรับ<b class="big in" id="ti"></b></div>
+<div>รายจ่าย<b class="big out" id="to"></b></div>
+<div>คงเหลือ<b class="big" id="net"></b></div>
+</div>
+<div class="box">
+<select id="type"><option value="1">รายรับ</option><option value="-1">รายจ่าย</option></select>
+<input id="what" placeholder="รายการ เช่น ขายคุกกี้">
+<input id="amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="จำนวนเงิน (บาท)">
+<input id="date" type="date">
+<button id="add" style="width:100%">บันทึก</button>
+<div id="err" role="alert"></div>
+</div>
+<div class="box" id="list"></div>
+<button id="copy">คัดลอกข้อมูลสำรอง</button>
+<textarea id="backup" hidden readonly rows="6"></textarea>
+<div class="box">
+<textarea id="old" rows="4" placeholder="วางข้อมูลสำรองที่นี่"></textarea>
+<button id="restore">กู้ข้อมูลกลับ</button>
+<div id="restored" role="status"></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),KEY='km-money';
+let data=[];
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))data=s}catch(e){}
+const now=new Date(),today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$('date').value=today;$('month').value=today.slice(0,7);
+const fmt=n=>n.toLocaleString('th-TH',{maximumFractionDigits:2})+' ฿';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){$('err').textContent='เครื่องนี้บันทึกไม่ได้ กรุณาคัดลอกข้อมูลสำรองไว้';return false}}
+function draw(){
+ const rows=data.filter(r=>r.d.startsWith($('month').value)).sort((a,b)=>b.d.localeCompare(a.d));
+ let i=0,o=0;rows.forEach(r=>r.t>0?i+=r.a:o+=r.a);
+ $('ti').textContent=fmt(i);$('to').textContent=fmt(o);$('net').textContent=fmt(i-o);
+ $('mouth').setAttribute('d',i<o?'M52 80q8 -9 16 0':'M52 75q8 9 16 0');
+ $('say').textContent=!rows.length?'เริ่มจดรายการแรกกันเลย ♡':i<o?'เดือนนี้จ่ายมากกว่ารับนะ':'เดือนนี้รายรับไม่น้อยกว่ารายจ่าย ♡';
+ $('list').textContent=rows.length?'':'ยังไม่มีรายการในเดือนนี้';
+ rows.forEach(r=>{
+  const e=document.createElement('div');e.className='row';
+  const s=document.createElement('span');s.textContent=`${r.d.slice(8)}/${r.d.slice(5,7)} ${r.n}`;
+  const m=document.createElement('b');m.className=r.t>0?'in':'out';m.textContent=(r.t>0?'+':'−')+fmt(r.a);
+  const x=document.createElement('button');x.className='del';x.textContent='ลบ';
+  x.onclick=()=>{if(x.textContent==='ลบ'){x.textContent='ยืนยันลบ';return}data.splice(data.indexOf(r),1);save();draw()};
+  e.append(s,m,x);$('list').append(e)})}
+$('add').onclick=()=>{
+ const n=$('what').value.trim(),a=Math.round($('amt').value*100)/100,d=$('date').value;
+ if(!n||!(a>0)||!d){$('err').textContent='กรอกรายการ จำนวนเงิน และวันที่ให้ครบก่อนนะ';return}
+ $('err').textContent='';data.push({t:+$('type').value,n,a,d});save();
+ $('what').value=$('amt').value='';$('month').value=d.slice(0,7);draw()};
+$('month').onchange=draw;
+$('copy').onclick=async()=>{
+ const text='วันที่,ประเภท,รายการ,จำนวน\n'+data.map(r=>[r.d,r.t>0?'รายรับ':'รายจ่าย','"'+r.n.replace(/"/g,'""')+'"',r.a].join(',')).join('\n');
+ try{await navigator.clipboard.writeText(text);$('copy').textContent='คัดลอกแล้ว ✓'}
+ catch(e){$('backup').hidden=false;$('backup').value=text;$('backup').select();$('copy').textContent='กดค้างที่กล่องเพื่อคัดลอก'}};
+$('restore').onclick=()=>{
+ const key=r=>JSON.stringify([r.d,r.t,r.n,r.a]),have={};data.forEach(r=>have[key(r)]=(have[key(r)]||0)+1);
+ let found=0,added=0;
+ for(const x of $('old').value.replace(/\r/g,'').matchAll(/^(\d{4}-\d\d-\d\d),(รายรับ|รายจ่าย),"((?:[^"]|"")*)",([\d.]+)$/gm)){
+  const r={t:x[2]==='รายรับ'?1:-1,n:x[3].replace(/""/g,'"'),a:+x[4],d:x[1]};found++;
+  if(have[key(r)]>0){have[key(r)]--;continue}data.push(r);added++}
+ if(!found){$('restored').textContent='ไม่พบรายการ กรุณาวางข้อความที่ได้จากปุ่มคัดลอกข้อมูลสำรอง';return}
+ if(added&&!save())return;
+ if(added)$('month').value=data[data.length-1].d.slice(0,7);
+ draw();$('restored').textContent=`กู้คืน ${added} รายการ (มีอยู่แล้ว ${found-added})`};
+draw();
+for(let i=0;i<14;i++){const f=document.createElement('span');f.className='fl';f.textContent=i%2?'✿':'❀';f.style.cssText=`left:${i*7+2}%;font-size:${14+i%4*5}px;animation-duration:${7+i%5*2}s;animation-delay:-${i*1.3}s`;document.body.append(f)}
+</script>
+</body>
+</html>
